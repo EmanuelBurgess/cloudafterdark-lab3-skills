@@ -1,0 +1,102 @@
+name: Check Lab 3 Steps
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.agents/skills/**/SKILL.md'
+      - '.github/skills/**/SKILL.md'
+      - 'results.md'
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  check:
+    if: github.event.repository.is_template == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Evaluate submissions
+        id: grade
+        run: |
+          set -euo pipefail
+
+          FEEDBACK=""
+          STEP1_PASS=false
+          STEP2_PASS=false
+
+          SKILL_FILE=$(find .agents/skills .github/skills -name "SKILL.md" 2>/dev/null | head -n 1 || true)
+
+          if [[ -n "$SKILL_FILE" && -f "$SKILL_FILE" ]]; then
+            MISSING=""
+            # Check YAML frontmatter delimiters
+            FIRST_LINE=$(head -n 1 "$SKILL_FILE" | tr -d '\r')
+            if [[ "$FIRST_LINE" != "---" ]]; then
+              MISSING+="\n- File must start with YAML frontmatter delimiter \`---\`"
+            fi
+            grep -qi "^name:" "$SKILL_FILE" || MISSING+="\n- Missing \`name:\` in YAML frontmatter"
+            grep -qi "^description:" "$SKILL_FILE" || MISSING+="\n- Missing \`description:\` in YAML frontmatter"
+            grep -qi "## When to Use" "$SKILL_FILE" || MISSING+="\n- Missing heading \`## When to Use\`"
+            grep -qi "## Steps" "$SKILL_FILE" || MISSING+="\n- Missing heading \`## Steps\`"
+            grep -qi "## Output Format" "$SKILL_FILE" || MISSING+="\n- Missing heading \`## Output Format\`"
+
+            if [[ -z "$MISSING" ]]; then
+              STEP1_PASS=true
+              FEEDBACK+="### ✅ Step 1 Complete: \`${SKILL_FILE}\`\nYAML frontmatter and all required playbook sections are present!\n\n"
+            else
+              FEEDBACK+="### ⚠️ Step 1 Needs Updates: \`${SKILL_FILE}\`${MISSING}\n\n"
+            fi
+          else
+            FEEDBACK+="### ⏳ Step 1 Pending\nCreate \`.agents/skills/pr-reviewer/SKILL.md\` using the blue button in Issue #1.\n\n"
+          fi
+
+          if [[ -f results.md ]]; then
+            MISSING_RES=""
+            grep -qi "## Option Used" results.md || MISSING_RES+="\n- Missing heading \`## Option Used\`"
+            grep -qi "## Test A" results.md || MISSING_RES+="\n- Missing heading \`## Test A (Trigger)\`"
+            grep -qi "## Test B" results.md || MISSING_RES+="\n- Missing heading \`## Test B (Non-Trigger)\`"
+            grep -qi "## Takeaway" results.md || MISSING_RES+="\n- Missing heading \`## Takeaway\`"
+
+            if [[ -z "$MISSING_RES" ]]; then
+              STEP2_PASS=true
+              FEEDBACK+="### ✅ Step 2 Complete: \`results.md\`\nGreat work testing both trigger and non-trigger scenarios!\n\n"
+            else
+              FEEDBACK+="### ⚠️ Step 2 Needs Updates: \`results.md\`${MISSING_RES}\n\n"
+            fi
+          else
+            if [[ "$STEP1_PASS" == "true" ]]; then
+              FEEDBACK+="### ⏳ Step 2 Ready\nNow create \`results.md\` using the orange button in Issue #1!\n\n"
+            fi
+          fi
+
+          if [[ "$STEP1_PASS" == "true" && "$STEP2_PASS" == "true" ]]; then
+            FEEDBACK+="---\n## 🎉 Lab 3 Complete!\nYou've completed the entire **Week 1: AI Foundations** arc: **Immediate Context** (Lab 1) → **Persistent Context** (Lab 2) → **On-Demand Context** (Lab 3)!"
+          fi
+
+          {
+            echo "feedback<<EOF"
+            printf "%b\n" "$FEEDBACK"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Comment on Issue #1
+        uses: actions/github-script@v7
+        env:
+          FEEDBACK: ${{ steps.grade.outputs.feedback }}
+        with:
+          script: |
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+            });
+            if (issues.data.length === 0) return;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issues.data[0].number,
+              body: process.env.FEEDBACK,
+            });

@@ -1,0 +1,108 @@
+name: Start Lab 3
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  start:
+    if: github.event.repository.is_template == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create Welcome Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'all',
+            });
+
+            if (issues.data.length > 0) {
+              console.log('Issue already exists, skipping.');
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            const skillValue = encodeURIComponent(
+              `---\nname: pr-reviewer\ndescription: Review pull requests or code snippets for bugs, security risks, and readability. Use when the user asks for a PR review or code review.\n---\n\n# PR Reviewer Skill\n\n## When to Use\n(Describe the specific tasks that should trigger this Skill)\n\n## Steps\n1. \n2. \n3. \n\n## Output Format\n(Define the exact structure you want back — e.g., table, checklist, or severity tags)\n`
+            );
+            const resultsValue = encodeURIComponent(
+              `# Lab 3 Results\n\n## Option Used\n(Google AI Studio, Gemini Web App, or GitHub Copilot Chat in VS Code / Codespaces)\n\n## Test A (Trigger)\n(Paste the matching prompt you tested and the response)\n\n## Test B (Non-Trigger)\n(Paste the unrelated question you tested and confirm the Skill did not hijack it)\n\n## Takeaway\n`
+            );
+
+            await github.rest.issues.create({
+              owner,
+              repo,
+              title: 'Lab 3: Build a Reusable Agent Skill',
+              body: `## Welcome to Week 1, Lab 3! 👋
+
+            In **Lab 2**, you wrote persistent rules that stay loaded on every turn. In **Lab 3**, you'll build an **on-demand Skill** that only loads when the task matches its \`description:\`.
+
+            ### Step 1: Create \`.agents/skills/pr-reviewer/SKILL.md\`
+            [![Create SKILL.md](https://img.shields.io/badge/Create_File-SKILL.md-025A9C?style=for-the-badge&logo=github)](https://github.com/${owner}/${repo}/new/main?filename=.agents/skills/pr-reviewer/SKILL.md&value=${skillValue})
+            *(Tip: Right-click → **Open link in new tab**, or middle-click, to keep Issue #1 open.)*
+
+            Customize these sections inside \`SKILL.md\`:
+
+            - **YAML Frontmatter (\`---\` ... \`---\`)** — Keep both \`name:\` and \`description:\` clear and specific. Agents read this line first to decide *when* to load the Skill.
+            - **\`## When to Use\`** — List 1–2 concrete triggers (and optionally 1 example of when *not* to use it).
+            - **\`## Steps\`** — Add 3+ actionable steps the AI should follow every time.
+            - **\`## Output Format\`** — Specify the exact output layout (e.g., severity table, bullet checklist, or summary + inline fixes).
+
+            Then click **Commit changes...** directly to \`main\`.
+            > **Next:** Head back to **Issue #1** and wait ~15–20 seconds (refresh if needed) to see your automated feedback before starting Step 2.
+
+            <details>
+            <summary><strong>Need inspiration? Click to see a completed example</strong></summary>
+
+            \`\`\`markdown
+            ---
+            name: pr-reviewer
+            description: Review pull requests or code snippets for bugs, security risks, and clarity. Use when asked to review a PR, diff, or code snippet. Do not use for general Q&A.
+            ---
+
+            # PR Reviewer Skill
+
+            ## When to Use
+            - Reviewing a pull request, git diff, or pasted code snippet.
+            - Do not use for conceptual questions (e.g., "What is a race condition?").
+
+            ## Steps
+            1. Check for logic bugs, edge cases, and unhandled errors.
+            2. Flag any hardcoded secrets, injection risks, or missing input validation.
+            3. Suggest concrete, minimal code improvements.
+
+            ## Output Format
+            Return a Markdown table with columns: \`Severity | Line/Area | Issue | Suggested Fix\`, followed by a 1-sentence overall verdict.
+            \`\`\`
+            </details>
+
+            ### Step 2: Create \`results.md\`
+            Test your Skill with **two quick prompts** in a fresh chat:
+
+            - **Option A — Google AI Studio (free, no API key needed):** Paste your \`SKILL.md\` into the **System Instructions** box at [aistudio.google.com](https://aistudio.google.com) to simulate on-demand loading.
+            - **Option B — Gemini Web App:** Open [gemini.google.com](https://gemini.google.com) and paste your \`SKILL.md\` at the top of a new chat before running Test A and Test B.
+            - **Option C — GitHub Copilot Chat (VS Code or Codespaces):** Open Copilot Chat and start a **New Chat (\`+\`)** for each test. *(If your editor supports repo skill discovery, you can also test auto-loading directly.)*
+
+            [![Create results.md](https://img.shields.io/badge/Create_File-results.md-F97316?style=for-the-badge&logo=github)](https://github.com/${owner}/${repo}/new/main?filename=results.md&value=${resultsValue})
+
+            1. Click the orange **Create results.md** button above *(open in a new tab)*.
+            2. Fill in:
+               - **Option Used:** Which tool you tested in.
+               - **Test A (Trigger):** A matching request (e.g., *"Review this 5-line function for bugs"*) and the response you got.
+               - **Test B (Non-Trigger):** An unrelated question (e.g., *"What's the difference between TCP and UDP?"*) to check that the Skill doesn't hijack normal Q&A.
+               - **Takeaway:** 2–3 sentences on whether your \`description:\` and \`## Output Format\` worked as expected.
+            3. Click **Commit changes...** directly to \`main\`.
+            > **Next:** Head back to **Issue #1** and wait ~15–20 seconds (refresh if needed) to see your **Lab 3 Complete!** feedback.
+
+            Every time you commit, I will automatically check your work and post feedback right here! 🚀
+            `
+            });
